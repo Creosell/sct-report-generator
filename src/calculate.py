@@ -1,7 +1,7 @@
 import numpy as np
-from colormath2.color_conversions import convert_color
+from colormath2.color_constants import CIE_E, ILLUMINANTS
 from colormath2.color_diff import delta_e_cie2000
-from colormath2.color_objects import xyYColor, LabColor
+from colormath2.color_objects import LabColor
 from loguru import logger
 from shapely.geometry import Polygon
 from enum import Enum
@@ -58,6 +58,28 @@ COLOR_SPACE_DISPLAY_NAME = {
     ColorSpace.DCI_P3: "DCI-P3",
     ColorSpace.REC2020: "Rec.2020",
 }
+
+_D50_WHITE = ILLUMINANTS["2"]["d50"]
+
+
+def xyy_to_lab(x, y, lv):
+    """
+    Converts a xyY color to CIE Lab (2 degree observer, D50 white) with the formulas of colormath.
+
+    colormath2.color_conversions is not imported on purpose: it builds a networkx graph of the conversions
+    and doubles the start time of the --evaluate mode.
+    """
+    if y == 0.0:
+        xyz = (0.0, 0.0, 0.0)
+    else:
+        xyz = (x * lv / y, lv, (1.0 - x - y) * lv / y)
+
+    fx, fy, fz = (
+        t ** (1.0 / 3.0) if t > CIE_E else 7.787 * t + 16.0 / 116.0
+        for t in (value / white for value, white in zip(xyz, _D50_WHITE))
+    )
+    return LabColor(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz), observer="2", illuminant="d50")
+
 
 def area(p):
     """Calculates the area of a triangle defined by three points."""
@@ -360,8 +382,7 @@ def delta_e(device_report):
     delta_e_values = []
 
     try:
-        ref_color = xyYColor(float(ref_x), float(ref_y), float(ref_lv))
-        ref_lab = convert_color(ref_color, LabColor)
+        ref_lab = xyy_to_lab(float(ref_x), float(ref_y), float(ref_lv))
     except (ValueError, TypeError) as e:
         raise ValueError(f"Invalid reference color data: {e}") from e
 
@@ -379,10 +400,7 @@ def delta_e(device_report):
         except (ValueError, TypeError, KeyError):
             continue  # Skip if conversion to float failed
 
-        color = xyYColor(x, y, lv)
-        color_lab = convert_color(color, LabColor)
-
-        delta_e_value = delta_e_cie2000(ref_lab, color_lab)
+        delta_e_value = delta_e_cie2000(ref_lab, xyy_to_lab(x, y, lv))
         delta_e_values.append(delta_e_value)
 
     # Calculate average Delta E

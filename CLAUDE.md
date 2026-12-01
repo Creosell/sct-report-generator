@@ -51,6 +51,7 @@ pytest -v src/tests/
 - `--device NAME, -d NAME`: Process only the specified device configuration
 - `--no-timestamp`: Generate output files without timestamp for easier regeneration
 - `--evaluate PATH`: Evaluate one device JSON (`-` for stdin) against its spec and print the checks as JSON (no reports, no files written)
+- `--evaluate-server`: Same evaluation as `--evaluate`, but the process stays alive: one compact device JSON per stdin line, one `{"code": ExitCode, "result": payload}` line per request on stdout, in the order of the requests; ends when stdin is closed (the caller pays the interpreter start and the imports once)
 - `--version`: Display application version and exit
 
 ### Tools
@@ -134,7 +135,7 @@ report_archive/*.zip (Archive)
 - `get_cell_status()`: fail (outside min/max) / warning (below typ) / None for one value, compared rounded to `REPORT_PRECISION`
 - `evaluate(device_data, expected_values) -> dict`: statuses of every metric that has a spec; metrics whose points are not measured yet are `pending`; points with several attempts are evaluated by `best_attempt_index()` and summarized in `attempts`
 - `verdict_of()`: device verdict PASS / WARN / FAIL from check statuses; `required_locations()`: points a metric needs
-- `main.run_evaluate()` prints the result as JSON to stdout (no files or directories are written)
+- `main.evaluate_device_json()` evaluates the text of one device JSON (single source of the `--evaluate` and `--evaluate-server` modes); `main.run_evaluate()` prints the result as JSON to stdout (no files or directories are written), `main.run_evaluate_server()` answers one JSON line per stdin line
 
 **graphics_helper.py** - SVG Coordinate System
 - `SvgCoordinator`: Converts CIE xy chromaticity coordinates → SVG pixel coordinates

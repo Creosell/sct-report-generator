@@ -17,7 +17,7 @@ import src.paths as paths
 import src.report as r
 
 # --- Constants & Configuration ---
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.5.4"
 
 
 class ExitCode(IntEnum):
@@ -128,6 +128,13 @@ def parse_args():
     )
 
     parser.add_argument(
+        '--evaluate-server',
+        action='store_true',
+        help='Keep running and evaluate one device JSON per stdin line, answering one JSON line per request '
+             '({"code": exit code, "result": ...}); ends when stdin is closed'
+    )
+
+    parser.add_argument(
         '--no-timestamp',
         action='store_true',
         help='Generate files without timestamp for quick regeneration'
@@ -171,6 +178,44 @@ def ensure_directories() -> bool:
         return False
 
 
+def evaluate_device_json(raw: str) -> tuple[dict, ExitCode]:
+    """
+    Evaluates the text of one device JSON against the spec of its DeviceConfiguration.
+
+    Nothing is written to disk and no directories are created. Errors are returned as {"schema", "error"}.
+
+    Args:
+        raw: Text of the device JSON.
+
+    Returns:
+        tuple[dict, ExitCode]: The payload and SUCCESS, CONFIG_ERROR when the spec is not found,
+        GENERAL_ERROR when the input is not a valid device JSON or the evaluation failed.
+    """
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        return {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"invalid input: {e}"}, ExitCode.GENERAL_ERROR
+    if not isinstance(data, dict):
+        return {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": "invalid input: JSON object expected"}, ExitCode.GENERAL_ERROR
+
+    expected_yaml = resolve_expected_yaml(str(data.get("DeviceConfiguration") or ""))
+    spec = r.load_yaml_file(expected_yaml) if expected_yaml else None
+    if not isinstance(spec, dict):
+        return {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"spec not found: {data.get('DeviceConfiguration')}"}, ExitCode.CONFIG_ERROR
+
+    try:
+        return ev.evaluate(data, r.expand_coordinates_tolerance(spec)), ExitCode.SUCCESS
+    except Exception as e:
+        logger.exception(f"Evaluation failed: {e}")
+        return {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"evaluation failed: {e}"}, ExitCode.GENERAL_ERROR
+
+
+def setup_evaluate_logging(verbose: bool = False):
+    """Sends the log of the evaluate modes to stderr only, so that stdout carries the JSON result."""
+    logger.remove()
+    logger.add(sys.stderr, level="DEBUG" if verbose else "ERROR", format="{message}")
+
+
 def run_evaluate(source: str, verbose: bool = False) -> int:
     """
     Evaluates one device JSON against the spec of its DeviceConfiguration and prints the result as JSON.
@@ -186,37 +231,55 @@ def run_evaluate(source: str, verbose: bool = False) -> int:
         int: ExitCode.SUCCESS when the result is printed, CONFIG_ERROR when the spec is not found,
         GENERAL_ERROR when the input is not a valid device JSON.
     """
-    logger.remove()
-    logger.add(sys.stderr, level="DEBUG" if verbose else "ERROR", format="{message}")
-
-    def emit(payload: dict, code: ExitCode) -> int:
-        print(json.dumps(payload, ensure_ascii=True))
-        return code
+    setup_evaluate_logging(verbose)
 
     try:
         raw = sys.stdin.buffer.read().decode("utf-8-sig") if source == "-" else Path(source).read_text(encoding="utf-8-sig")
-        data = json.loads(raw)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
-        return emit({"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"invalid input: {e}"}, ExitCode.GENERAL_ERROR)
-    if not isinstance(data, dict):
-        return emit({"schema": ev.EVALUATE_SCHEMA_VERSION, "error": "invalid input: JSON object expected"}, ExitCode.GENERAL_ERROR)
+    except (OSError, UnicodeDecodeError) as e:
+        print(json.dumps({"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"invalid input: {e}"}, ensure_ascii=True))
+        return ExitCode.GENERAL_ERROR
 
-    expected_yaml = resolve_expected_yaml(str(data.get("DeviceConfiguration") or ""))
-    spec = r.load_yaml_file(expected_yaml) if expected_yaml else None
-    if not isinstance(spec, dict):
-        return emit({"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"spec not found: {data.get('DeviceConfiguration')}"}, ExitCode.CONFIG_ERROR)
+    payload, code = evaluate_device_json(raw)
+    print(json.dumps(payload, ensure_ascii=True))
+    return code
 
-    try:
-        result = ev.evaluate(data, r.expand_coordinates_tolerance(spec))
-    except Exception as e:
-        logger.exception(f"Evaluation failed: {e}")
-        return emit({"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"evaluation failed: {e}"}, ExitCode.GENERAL_ERROR)
-    return emit(result, ExitCode.SUCCESS)
+
+def run_evaluate_server(verbose: bool = False) -> int:
+    """
+    Evaluates device JSONs one per stdin line until stdin is closed, so the caller pays the start of the
+    interpreter and the imports once instead of after every measurement.
+
+    Every request line (compact JSON, UTF-8) is answered by exactly one stdout line, in the order of the requests:
+    {"code": ExitCode, "result": <payload of evaluate_device_json>}. Blank lines are skipped.
+
+    Args:
+        verbose: If True, debug logging is printed to stderr.
+
+    Returns:
+        int: ExitCode.SUCCESS when stdin ends.
+    """
+    setup_evaluate_logging(verbose)
+
+    for line in sys.stdin.buffer:
+        try:
+            raw = line.decode("utf-8-sig").strip()
+        except UnicodeDecodeError as e:
+            payload, code = {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"invalid input: {e}"}, ExitCode.GENERAL_ERROR
+        else:
+            if not raw:
+                continue
+            payload, code = evaluate_device_json(raw)
+        sys.stdout.write(json.dumps({"code": int(code), "result": payload}, ensure_ascii=True) + "\n")
+        sys.stdout.flush()
+    return ExitCode.SUCCESS
 
 
 def main() -> int:
     """Main execution flow."""
     args = parse_args()
+
+    if args.evaluate_server:
+        return run_evaluate_server(verbose=args.verbose)
 
     if args.evaluate:
         return run_evaluate(args.evaluate, verbose=args.verbose)

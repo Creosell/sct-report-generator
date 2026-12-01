@@ -281,6 +281,38 @@ def test_run_evaluate_reports_invalid_input(app_main, spec_dir, monkeypatch, cap
     assert result["error"].startswith("invalid input")
 
 
+def run_evaluate_server(app_main, monkeypatch, capsys, lines: list[str]):
+    stdin = ("\n".join(lines) + "\n").encode("utf-8")
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(stdin)))
+    code = app_main.run_evaluate_server()
+    return code, [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+
+
+def test_run_evaluate_server_answers_every_line_in_order(app_main, spec_dir, mock_tv_data, monkeypatch, capsys):
+    unknown = dict(mock_tv_data, DeviceConfiguration="Unknown_device")
+
+    code, answers = run_evaluate_server(
+        app_main, monkeypatch, capsys,
+        [json.dumps(mock_tv_data), "", "{not json", json.dumps(unknown), json.dumps(mock_tv_data)],
+    )
+
+    assert code == app_main.ExitCode.SUCCESS
+    assert [a["code"] for a in answers] == [
+        app_main.ExitCode.SUCCESS, app_main.ExitCode.GENERAL_ERROR, app_main.ExitCode.CONFIG_ERROR, app_main.ExitCode.SUCCESS
+    ]
+    assert checks_by_key(answers[0]["result"])["Brightness"]["status"] == ev.STATUS_WARNING
+    assert answers[1]["result"]["error"].startswith("invalid input")
+    assert "spec not found" in answers[2]["result"]["error"]
+    assert answers[3]["result"] == answers[0]["result"]
+    assert sorted(p.name for p in spec_dir.iterdir()) == ["config"]
+
+
+def test_evaluate_server_flag_is_parsed(app_main, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["ReportGenerator.exe", "--evaluate-server"])
+
+    assert app_main.parse_args().evaluate_server is True
+
+
 def test_evaluate_flag_is_parsed(app_main, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["ReportGenerator.exe", "--evaluate", "-"])
 

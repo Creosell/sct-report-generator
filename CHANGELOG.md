@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `--evaluate-server`: the evaluation stays in one process and answers one JSON line per stdin line, so the measurement application does not start the interpreter and import the libraries after every measurement
+
+### Changed
+- The Delta E calculation converts xyY to Lab itself (the same formulas and the same values as colormath) and no longer imports `colormath2.color_conversions`, which built a networkx graph and took about half of the start time of `--evaluate`
+
 ### Removed
 - The disabled TV "majority" check (`MAJORITY_TYP_CHECK_KEYS_FOR_TV`, `MAJORITY_TYP_TOLERANCE`, the `majority_check_data` argument of `check_general_test_status`, the `is_tv_majority_report` blocks); it was never agreed with the customer after SUPPLYCC-3063
 
