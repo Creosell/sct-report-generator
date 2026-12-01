@@ -58,7 +58,7 @@ COLOR_SPACE_DISPLAY_NAME = {
     ColorSpace.REC2020: "Rec.2020",
 }
 
-# D50 white point, 2 degree observer (the same values as colormath's ILLUMINANTS["2"]["d50"])
+# D50 white point, 2 degree observer
 _D50_WHITE = (0.96422, 1.0, 0.82521)
 
 # CIE epsilon (216 / 24389) and the linear segment of the Lab companding function
@@ -102,8 +102,7 @@ def delta_e_cie2000(lab1, lab2):
     """
     Calculates the CIE Delta E 2000 (CIEDE2000, Kl = Kc = Kh = 1) between two Lab colors.
 
-    Follows the formulation of Sharma, Wu and Dalal (2005); the mean hue is
-    computed the way colormath does, so the values match colormath's delta_e_cie2000.
+    Follows the formulation of Sharma, Wu and Dalal (2005); the mean hue always adds 360 degrees when the hues differ by more than 180.
 
     Args:
         lab1: The reference (L, a, b) tuple.
