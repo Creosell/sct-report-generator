@@ -1,7 +1,6 @@
+import math
+
 import numpy as np
-from colormath2.color_constants import CIE_E, ILLUMINANTS
-from colormath2.color_diff import delta_e_cie2000
-from colormath2.color_objects import LabColor
 from loguru import logger
 from shapely.geometry import Polygon
 from enum import Enum
@@ -59,26 +58,109 @@ COLOR_SPACE_DISPLAY_NAME = {
     ColorSpace.REC2020: "Rec.2020",
 }
 
-_D50_WHITE = ILLUMINANTS["2"]["d50"]
+# D50 white point, 2 degree observer (the same values as colormath's ILLUMINANTS["2"]["d50"])
+_D50_WHITE = (0.96422, 1.0, 0.82521)
+
+# CIE epsilon (216 / 24389) and the linear segment of the Lab companding function
+_CIE_E = 216.0 / 24389.0
+_LAB_SLOPE = 7.787
+_LAB_OFFSET = 16.0 / 116.0
+
+_POW25_7 = 25.0 ** 7
+
+
+def _lab_compand(t):
+    """Applies the CIE Lab companding function f(t) to a white-normalized XYZ component."""
+    return t ** (1.0 / 3.0) if t > _CIE_E else _LAB_SLOPE * t + _LAB_OFFSET
 
 
 def xyy_to_lab(x, y, lv):
     """
-    Converts a xyY color to CIE Lab (2 degree observer, D50 white) with the formulas of colormath.
+    Converts a xyY color to CIE Lab (2 degree observer, D50 white).
 
-    colormath2.color_conversions is not imported on purpose: it builds a networkx graph of the conversions
-    and doubles the start time of the --evaluate mode.
+    A zero y yields black (0, 0, 0) like the colorimeter reports for an invalid point.
+
+    Returns:
+        A (L, a, b) tuple.
     """
     if y == 0.0:
         xyz = (0.0, 0.0, 0.0)
     else:
         xyz = (x * lv / y, lv, (1.0 - x - y) * lv / y)
 
-    fx, fy, fz = (
-        t ** (1.0 / 3.0) if t > CIE_E else 7.787 * t + 16.0 / 116.0
-        for t in (value / white for value, white in zip(xyz, _D50_WHITE))
+    fx, fy, fz = (_lab_compand(value / white) for value, white in zip(xyz, _D50_WHITE))
+    return 116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)
+
+
+def _hue_degrees(b, a_prime):
+    """Returns the hue angle of (a', b) in degrees within [0, 360)."""
+    hue = math.degrees(math.atan2(b, a_prime))
+    return hue + 360.0 if hue < 0.0 else hue
+
+
+def delta_e_cie2000(lab1, lab2):
+    """
+    Calculates the CIE Delta E 2000 (CIEDE2000, Kl = Kc = Kh = 1) between two Lab colors.
+
+    Follows the formulation of Sharma, Wu and Dalal (2005); the mean hue is
+    computed the way colormath does, so the values match colormath's delta_e_cie2000.
+
+    Args:
+        lab1: The reference (L, a, b) tuple.
+        lab2: The compared (L, a, b) tuple.
+
+    Returns:
+        The Delta E 2000 as a float.
+    """
+    l1, a1, b1 = lab1
+    l2, a2, b2 = lab2
+
+    avg_lp = (l1 + l2) / 2.0
+    avg_c = (math.hypot(a1, b1) + math.hypot(a2, b2)) / 2.0
+    avg_c7 = avg_c ** 7
+    g = 0.5 * (1.0 - math.sqrt(avg_c7 / (avg_c7 + _POW25_7)))
+
+    a1p = (1.0 + g) * a1
+    a2p = (1.0 + g) * a2
+    c1p = math.hypot(a1p, b1)
+    c2p = math.hypot(a2p, b2)
+    avg_cp = (c1p + c2p) / 2.0
+
+    h1p = _hue_degrees(b1, a1p)
+    h2p = _hue_degrees(b2, a2p)
+    diff_hp = h2p - h1p
+    avg_hp = ((360.0 if abs(diff_hp) > 180.0 else 0.0) + h1p + h2p) / 2.0
+
+    if diff_hp > 180.0:
+        diff_hp -= 360.0
+    elif diff_hp < -180.0:
+        diff_hp += 360.0
+
+    t = (
+        1.0
+        - 0.17 * math.cos(math.radians(avg_hp - 30.0))
+        + 0.24 * math.cos(math.radians(2.0 * avg_hp))
+        + 0.32 * math.cos(math.radians(3.0 * avg_hp + 6.0))
+        - 0.20 * math.cos(math.radians(4.0 * avg_hp - 63.0))
     )
-    return LabColor(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz), observer="2", illuminant="d50")
+
+    delta_l = l2 - l1
+    delta_c = c2p - c1p
+    delta_h = 2.0 * math.sqrt(c1p * c2p) * math.sin(math.radians(diff_hp) / 2.0)
+
+    s_l = 1.0 + 0.015 * (avg_lp - 50.0) ** 2 / math.sqrt(20.0 + (avg_lp - 50.0) ** 2)
+    s_c = 1.0 + 0.045 * avg_cp
+    s_h = 1.0 + 0.015 * avg_cp * t
+
+    avg_cp7 = avg_cp ** 7
+    r_c = math.sqrt(avg_cp7 / (avg_cp7 + _POW25_7))
+    delta_theta = 30.0 * math.exp(-(((avg_hp - 275.0) / 25.0) ** 2))
+    r_t = -2.0 * r_c * math.sin(math.radians(2.0 * delta_theta))
+
+    term_l = delta_l / s_l
+    term_c = delta_c / s_c
+    term_h = delta_h / s_h
+    return math.sqrt(term_l ** 2 + term_c ** 2 + term_h ** 2 + r_t * term_c * term_h)
 
 
 def area(p):

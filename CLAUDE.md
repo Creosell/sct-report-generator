@@ -301,7 +301,6 @@ These tests ensure that exit codes are correctly propagated based on actual succ
 
 **Core Processing**:
 - `numpy`: Numerical calculations
-- `colormath2`: Color space conversions (Delta E CIE 2000)
 - `shapely`: Polygon intersection for gamut overlap calculations
 - `PyYAML`: Configuration file parsing
 
@@ -348,7 +347,7 @@ This module is released through the shared tool in the SCT Updater repository (`
 
 Files that drive the release in this repository:
 - `sct_app.toml`: module `id`, `launcher` (the exe name users and scripts call; the Rust launcher is built and shipped by the tool), `title` and `icon` (`assets/app.ico`, shown by Windows for the launcher), `obsolete` (old exe names the Updater deletes on install: `ReportGenerator.exe`; add the old name there whenever the launcher is renamed), files to ship. `main.py` becomes `__main__.py`; `src/` (without `tests`) goes to `apps/report_generator/src`; the files of `config/` that the code reads (`report_template.html`, `CIExy1931.svg`, `configuration_example.yaml`) are installed with `target = "root"` into the shared `<Updater folder>/config`.
-- `requirements.in`: runtime dependencies only (numpy, shapely, openpyxl, colormath2, PyYAML, Jinja2, loguru). Release tooling and dev dependencies stay in `pyproject.toml`.
+- `requirements.in`: runtime dependencies only (numpy, shapely, openpyxl, PyYAML, Jinja2, loguru). Release tooling and dev dependencies stay in `pyproject.toml` (`colormath2` is a dev dependency: `src/tests/test_calculate_delta_e.py` compares `xyy_to_lab` and `delta_e_cie2000` of `src/calculate.py` with it).
 - `requirements.lock`: exact versions with hashes. It is updated automatically by `app_release.py app` whenever `requirements.in` changes (commit it); `app_release.py upgrade <this repo>` moves the versions forward.
 
 Rules:

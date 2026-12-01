@@ -383,7 +383,6 @@ name = "report-generator"
 version = "1.5.4"
 source = { virtual = "." }
 dependencies = [
-    { name = "colormath2" },
     { name = "jinja2" },
     { name = "loguru" },
     { name = "numpy" },
@@ -394,6 +393,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "colormath2" },
     { name = "flake8" },
     { name = "pylint" },
     { name = "pytest" },
@@ -402,7 +402,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "colormath2", specifier = "==3.0.3" },
     { name = "jinja2", specifier = "~=3.1.6" },
     { name = "loguru", specifier = "==0.7.3" },
     { name = "numpy", specifier = "==2.3.3" },
@@ -413,6 +412,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "colormath2", specifier = "==3.0.3" },
     { name = "flake8" },
     { name = "pylint" },
     { name = "pytest", specifier = "~=8.4.1" },
