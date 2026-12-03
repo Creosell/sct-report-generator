@@ -9,6 +9,7 @@ from loguru import logger
 
 from src.calculate import COLOR_SPACE_KEY_SUFFIX
 
+# region Metric keys, precision and device rules
 # JSON/YAML metric key families for color gamut: "Cg_<suffix>_area", "Cg_<suffix>",
 # "Cg_<suffix>_uv_area", "Cg_<suffix>_uv" - one set per registered color space
 # (see calculate.COLOR_SPACE_KEY_SUFFIX). Adding a color space there automatically
@@ -77,7 +78,10 @@ LOWER_IS_BETTER_KEYS = {"Delta_e"}
 
 # No longer needed, removed YAML_TO_JSON_KEY_MAP
 
+# endregion
 
+
+# region Report JSON
 def json_report(
         sn=None,
         is_tv=None,
@@ -382,7 +386,10 @@ def calculate_full_report(device_reports, output_file, device_name) -> bool:
         logger.error(f"Error writing output JSON to file {output_file}: {e}")
         return False
 
+# endregion
 
+
+# region Loading and specification expansion
 def load_json_file(filepath):
     """Loads data from a JSON file."""
     try:
@@ -451,7 +458,10 @@ def expand_coordinates_tolerance(config: dict) -> dict:
 
     return result
 
+# endregion
 
+
+# region Comparison with the specification
 # Helper function for writing error reports
 def write_error_report(output_file, error_report_data, error_context):
     """Helper function to write an error report to a JSON file."""
@@ -823,5 +833,7 @@ def generate_comparison_report(
         except IOError:
             pass
         return False
+
+# endregion
 
 

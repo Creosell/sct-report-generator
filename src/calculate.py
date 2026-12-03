@@ -8,6 +8,7 @@ from enum import Enum
 import src.parse as parse
 
 
+# region Color spaces
 class ColorSpace(Enum):
     """Defines the supported color spaces."""
     NTSC = "NTSC"
@@ -58,6 +59,9 @@ COLOR_SPACE_DISPLAY_NAME = {
     ColorSpace.REC2020: "Rec.2020",
 }
 
+# endregion
+
+# region Lab and Delta E 2000
 # D50 white point, 2 degree observer
 _D50_WHITE = (0.96422, 1.0, 0.82521)
 
@@ -161,7 +165,10 @@ def delta_e_cie2000(lab1, lab2):
     term_h = delta_h / s_h
     return math.sqrt(term_l ** 2 + term_c ** 2 + term_h ** 2 + r_t * term_c * term_h)
 
+# endregion
 
+
+# region Geometry
 def area(p):
     """Calculates the area of a triangle defined by three points."""
     return 0.5 * abs(np.cross(p[1] - p[0], p[2] - p[0]))
@@ -205,7 +212,10 @@ def calculate_overlap_percentage(x1, y1, x2, y2, x3, y3, x4, y4, x5, y5, x6, y6)
 
     return overlap_percentage
 
+# endregion
 
+
+# region Brightness and uniformity
 def brightness(device_report, is_tv):
     """
     Calculates the minimum (min) and maximum (max) brightness
@@ -265,7 +275,10 @@ def brightness_uniformity(brightness_value):
     brightness_uniformity_percent = (min_lv / max_lv) * 100
     return brightness_uniformity_percent
 
+# endregion
 
+
+# region Color gamut
 def cg_by_area(device_report):
     coordinate = parse.coordinates_of_triangle(device_report)
     if len(coordinate) != 6:
@@ -351,7 +364,10 @@ def cg(device_report):
 
     return overlaps
 
+# endregion
 
+
+# region Contrast, temperature and Delta E
 def black_luminance(device_report):
     """
     Returns the luminance (Lv, cd/m²) measured at the BlackColor point.
@@ -490,6 +506,9 @@ def delta_e(device_report):
     avg_delta_e = sum(delta_e_values) / len(delta_e_values)
     return avg_delta_e
 
+# endregion
+
+# region Orchestration
 def run_calculations(device_report, is_tv):
     """
     Runs calculations based on the test_type and returns a results dictionary.
@@ -560,3 +579,5 @@ def run_calculations(device_report, is_tv):
         results["coordinates"] = None
 
     return results
+
+# endregion

@@ -4,6 +4,7 @@ import yaml
 from loguru import logger
 
 
+# region YAML and coordinates
 def parse_yaml(yaml_file, key_name, k):
     with open(yaml_file, "r", encoding="utf-8") as file:
         yaml_data = yaml.safe_load(file)
@@ -110,6 +111,9 @@ def find_closest_to_target(device_report, target_x, target_y):
         "Lv": reference_lv,
     }
 
+# endregion
+
+# region Device and file parsing
 def get_device_info(file_path):
     """
     Extracts the device configuration name (DeviceConfiguration), IsTV flag,
@@ -141,3 +145,5 @@ def parse_one_file(file_path):
     except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError) as e:
         logger.error(f"Error reading/parsing file {file_path}: {e}")
         return None
+
+# endregion

@@ -10,6 +10,7 @@ import math
 
 import src.evaluate as ev
 
+# region Constants
 MIN_ATTEMPTS = 2  # a point with fewer attempts was not measured again
 
 POINT_NAMES = {
@@ -29,7 +30,10 @@ BAND_COLORS = {"ok": "#e6f4ea", "warning": "#fff3cd", "fail": "#ffdddd", "none":
 
 OUTCOMES = {"rescued": "Fixed", "improved": "Improved", "same": "No effect"}
 
+# endregion
 
+
+# region Metric of a point
 class _Metric:
     """What one point is plotted by: its kind, the value of an attempt, the spec bands and how an attempt is judged."""
 
@@ -116,7 +120,10 @@ class _Metric:
     def delta(self, first: float, best: float) -> str:
         return f"{best - first:+.0f}" if self.kind in ("spec", "free") else f"{best - first:+.3f}"
 
+# endregion
 
+
+# region Outcome and strip plot
 def _outcome(metric: _Metric, statuses: list, values: list, best: int) -> str:
     """rescued: the first attempt had a remark and the best has none; improved: the best is better than the first (a better value
     counts inside the spec too: it moves the typical value of the batch); same: it is not."""
@@ -186,7 +193,10 @@ def _scale(metric: _Metric, all_values: list) -> tuple:
     pad = (high - low) * 0.08 or max(abs(high) * 0.05, 0.001)
     return low - pad, high + pad
 
+# endregion
 
+
+# region Section data
 def build_attempts_stats(devices: list, expected_values: dict, total_devices: int, verdicts: dict | None = None):
     """
     Builds the data of the "Repeated measurements" section.
@@ -272,3 +282,5 @@ def build_attempts_stats(devices: list, expected_values: dict, total_devices: in
             "gain_average": round(sum(gains) / len(gains)) if gains else None,
         },
     }
+
+# endregion

@@ -16,6 +16,7 @@ import src.parse as parse
 import src.paths as paths
 import src.report as r
 
+# region Constants and configuration
 # --- Constants & Configuration ---
 APP_VERSION = "1.5.4"
 
@@ -41,7 +42,10 @@ DEFAULT_EXPECTED_YAML = CONFIG_DIR / "configuration_example.yaml"
 # Characters forbidden in Windows filenames, plus control characters
 _INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
+# endregion
 
+
+# region File names and specification lookup
 def sanitize_filename(name: str) -> str:
     """
     Flattens a device name into a filesystem-safe filename component.
@@ -83,7 +87,10 @@ def resolve_expected_yaml(dev_name: str) -> Path | None:
     candidate = CONFIG_DIR.joinpath("device_configs", *parts[:-1], f"{parts[-1]}.yaml")
     return candidate if candidate.exists() else None
 
+# endregion
 
+
+# region Arguments, logging and directories
 def parse_args():
     """
     Parses command line arguments.
@@ -177,7 +184,10 @@ def ensure_directories() -> bool:
         logger.critical(f"Failed to create directories: {e}")
         return False
 
+# endregion
 
+
+# region Evaluate modes
 def evaluate_device_json(raw: str) -> tuple[dict, ExitCode]:
     """
     Evaluates the text of one device JSON against the spec of its DeviceConfiguration.
@@ -273,7 +283,10 @@ def run_evaluate_server(verbose: bool = False) -> int:
         sys.stdout.flush()
     return ExitCode.SUCCESS
 
+# endregion
 
+
+# region Main pipeline
 def main() -> int:
     """Main execution flow."""
     args = parse_args()
@@ -438,3 +451,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# endregion

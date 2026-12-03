@@ -11,6 +11,7 @@ import math
 import src.calculate as cal
 import src.report as r
 
+# region Statuses and constants
 EVALUATE_SCHEMA_VERSION = 1
 
 # Check statuses returned by `evaluate`
@@ -44,7 +45,10 @@ COORDINATE_LOCATIONS = {
     "Center": "Center",
 }
 
+# endregion
 
+
+# region Cell status and required locations
 def _parse_spec_value(value):
     """Returns the spec value as is, or None for a missing value or the 'None' marker used in configs."""
     return None if value is None or value == "None" else value
@@ -129,7 +133,10 @@ def required_locations(key: str, is_tv: bool) -> tuple:
         return (COORDINATE_LOCATIONS[color],)
     return ()
 
+# endregion
 
+
+# region Measured values
 def _measured_locations(device_data: dict) -> dict:
     """Maps every location with a numeric Lv, x and y to its measurement."""
     measured = {}
@@ -166,7 +173,10 @@ def _worst_uniformity_location(measured: dict):
     points = {loc: float(measured[loc]["Lv"]) for loc in UNIFORMITY_LOCATIONS if loc in measured}
     return min(points, key=points.get) if points else None
 
+# endregion
 
+
+# region Repeated measurements
 COLOR_POINTS = ("RedColor", "GreenColor", "BlueColor")
 STATUS_RANK = {STATUS_FAIL: 0, STATUS_WARNING: 1}  # anything else (no remark) ranks 2
 
@@ -290,7 +300,10 @@ def resolve_attempts(device_data: dict, expected_values: dict) -> tuple:
                                                if field in attempts[best]}})
     return {**device_data, "Measurements": measurements}, summary
 
+# endregion
 
+
+# region Checks and verdict
 def _check(key: str, results: dict, measured: dict, expected_values: dict, is_tv: bool) -> dict:
     """Builds the check entry of one metric."""
     required = required_locations(key, is_tv)
@@ -377,3 +390,5 @@ def evaluate(device_data: dict, expected_values: dict) -> dict:
         "checks": checks,
         "attempts": attempts,
     }
+
+# endregion

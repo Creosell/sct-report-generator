@@ -21,6 +21,7 @@ import src.calculate as calc
 from src.evaluate import get_cell_status, verdict_of
 from src.paths import CONFIG_DIR
 
+# region Constants and display mappings
 HTML_TEMPLATE_NAME = "report_template.html"
 
 # Metrics that may be absent from older measurement files; shown as a placeholder instead of "None"
@@ -97,7 +98,10 @@ PLOT_TRIANGLE_KEY_SUFFIX = {
     "rec2020": "rec2020",
 }
 
+# endregion
 
+
+# region Metric visibility, tolerance legend and device name
 def _has_gamut_spec(suffix: str, expected_values: dict) -> bool:
     """
     Tells whether the device spec requires the given color space, i.e. its gamut triangle is ticked by default.
@@ -173,6 +177,8 @@ def config_display_name(device_name: str) -> str:
     """The name of a device configuration as the report shows it: the file name without the subfolder an older measurement file may carry."""
     return re.split(r"[\\/]+", device_name.strip())[-1] or device_name
 
+# endregion
+
 
 # region Source data embedded into the report (the inputs it is built on, for debugging)
 
@@ -239,6 +245,7 @@ def decode_from_text(text: str) -> dict:
 # endregion
 
 
+# region HTML report
 def create_html_report(
         input_file: Path,
         output_file: Path,
@@ -416,7 +423,10 @@ def create_html_report(
         logger.error(f"Error rendering or saving HTML report: {e}")
         return False
 
+# endregion
 
+
+# region Plot coordinates
 def prepare_device_plot_coordinates(main_report_data):
     try:
         # Helper function to get avg value
@@ -481,7 +491,10 @@ def prepare_specification_plot_coordinates(expected_values):
     except Exception as e:
         logger.error(f"Error processing specification coordinates for plot: {e}")
 
+# endregion
 
+
+# region Report tables
 def process_main_report(main_report_data: dict, ufn_mapping: dict, expected_values: dict):
     """
     Processes the main aggregated report data.
@@ -615,7 +628,10 @@ def process_device_reports(device_reports: list, ufn_mapping: dict, expected_val
 
     return main_reports, gamut_xy_reports, gamut_uv_reports, coord_reports
 
+# endregion
 
+
+# region Archiving and cleanup
 def archive_specific_files(zip_path, files_to_archive, base_folder):
     """
     Archives a specific list of files into a zip file, preserving
@@ -680,7 +696,10 @@ def clear_specific_files(files_to_delete):
 
     logger.debug(f"Total files removed during cleanup: {removed_count}")
 
+# endregion
 
+
+# region Report header summary
 # helpers.py
 
 def get_day_suffix(day):
@@ -790,3 +809,5 @@ def get_inspection_date_range(all_device_reports_data: dict) -> str:
         else:
             # e.g., "30th November - 2nd December 2025"
             return f"{format_date(min_date)} - {format_date(max_date)}"
+
+# endregion
