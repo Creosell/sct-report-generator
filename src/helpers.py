@@ -9,6 +9,7 @@ import datetime
 from collections import defaultdict
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2.utils import htmlsafe_json_dumps
 from loguru import logger
 
 import src.attempts_stats as attempts_stats
@@ -171,6 +172,24 @@ def config_display_name(device_name: str) -> str:
     return re.split(r"[\\/]+", device_name.strip())[-1] or device_name
 
 
+def build_source_data(devices: list, spec_file: str, spec_values: dict) -> dict:
+    """
+    Builds the payload embedded into the HTML report as an invisible JSON block: the inputs the report is built on.
+
+    Args:
+        devices: (serial number, measurement file data) of every device of the report.
+        spec_file: File name of the specification the report was compared against.
+        spec_values: That specification as parsed from the file, before the coordinate tolerance is expanded (comments are not kept).
+
+    Returns:
+        dict: {"devices": [{"serial", "data"}], "spec": {"file", "values"}}.
+    """
+    return {
+        "devices": [{"serial": serial, "data": data} for serial, data in devices],
+        "spec": {"file": spec_file, "values": spec_values},
+    }
+
+
 def create_html_report(
         input_file: Path,
         output_file: Path,
@@ -330,6 +349,9 @@ def create_html_report(
         'colorimeter': colorimeter_summary,
         'app_version': app_version,
         'tolerance_legend': tolerance_legend,
+        'source_data_json': htmlsafe_json_dumps(
+            build_source_data(attempts_devices or [], expected_yaml.name, expected_data or {}),
+            indent=2, ensure_ascii=False),
         'attempts_stats': attempts_stats.build_attempts_stats(attempts_devices or [], expected_values, len(device_reports),
                                                                 {sn: data.get("verdict") for sn, data in device_reports_data_filtered.items()}),
     }
