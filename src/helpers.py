@@ -1,4 +1,6 @@
 # helpers.py
+import base64
+import gzip
 import json
 import re
 import sys
@@ -172,9 +174,16 @@ def config_display_name(device_name: str) -> str:
     return re.split(r"[\\/]+", device_name.strip())[-1] or device_name
 
 
+# region Source data embedded into the report (the inputs it is built on, for debugging)
+
+PDF_TEXT_START = "SCTDATA1:"
+PDF_TEXT_END = ":SCTEND"
+_PDF_TEXT_PATTERN = re.compile(re.escape(PDF_TEXT_START) + r"(.*?)" + re.escape(PDF_TEXT_END))
+
+
 def build_source_data(devices: list, spec_file: str, spec_values: dict) -> dict:
     """
-    Builds the payload embedded into the HTML report as an invisible JSON block: the inputs the report is built on.
+    Builds the payload embedded into the report: the inputs the report is built on.
 
     Args:
         devices: (serial number, measurement file data) of every device of the report.
@@ -188,6 +197,46 @@ def build_source_data(devices: list, spec_file: str, spec_values: dict) -> dict:
         "devices": [{"serial": serial, "data": data} for serial, data in devices],
         "spec": {"file": spec_file, "values": spec_values},
     }
+
+
+def encode_for_pdf(source_data: dict) -> str:
+    """
+    Encodes the payload as one line of text for the invisible block that stays in the text layer of the printed PDF:
+    compact JSON, gzip, base64, between the start and end markers.
+
+    Args:
+        source_data: Payload of build_source_data().
+
+    Returns:
+        str: The marked text.
+    """
+    packed = gzip.compress(json.dumps(source_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 9)
+    return f"{PDF_TEXT_START}{base64.b64encode(packed).decode('ascii')}{PDF_TEXT_END}"
+
+
+def decode_from_text(text: str) -> dict:
+    """
+    Finds the marked block in the text extracted from a PDF and decodes it; line breaks and spaces the PDF text layer
+    inserted into the block are ignored.
+
+    Args:
+        text: Text of the PDF.
+
+    Returns:
+        dict: The payload of build_source_data().
+
+    Raises:
+        ValueError: If the text has no marked block or the block is damaged.
+    """
+    match = _PDF_TEXT_PATTERN.search(re.sub(r"\s+", "", text))
+    if not match:
+        raise ValueError("No source data block in the text")
+    try:
+        return json.loads(gzip.decompress(base64.b64decode(match.group(1))))
+    except (ValueError, OSError, EOFError) as e:
+        raise ValueError(f"The source data block is damaged: {e}") from e
+
+# endregion
 
 
 def create_html_report(
@@ -336,6 +385,7 @@ def create_html_report(
     colorimeter_summary = get_colorimeter_summary(device_reports_data_filtered)
 
     config_name = config_display_name(current_device_name)
+    source_data = build_source_data(attempts_devices or [], expected_yaml.name, expected_data or {})
     context = {
         "main_report": main_report_filtered,
         "raw_svg_background": raw_svg_background,
@@ -349,9 +399,8 @@ def create_html_report(
         'colorimeter': colorimeter_summary,
         'app_version': app_version,
         'tolerance_legend': tolerance_legend,
-        'source_data_json': htmlsafe_json_dumps(
-            build_source_data(attempts_devices or [], expected_yaml.name, expected_data or {}),
-            indent=2, ensure_ascii=False),
+        'source_data_json': htmlsafe_json_dumps(source_data, indent=2, ensure_ascii=False),
+        'source_data_pdf_text': encode_for_pdf(source_data),
         'attempts_stats': attempts_stats.build_attempts_stats(attempts_devices or [], expected_values, len(device_reports),
                                                                 {sn: data.get("verdict") for sn, data in device_reports_data_filtered.items()}),
     }

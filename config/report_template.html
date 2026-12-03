@@ -280,6 +280,10 @@
             break-before: page;
         }
 
+        /* Source data for debugging: not shown on screen; in print it is an invisible 1px text that stays in the text layer
+           of the PDF (tools/extract_report_data.py reads it) */
+        .pdf-data { display: none; }
+
         /* === PRINT / PDF EXPORT ===
            Applied by browsers ("Save as PDF") and HTML-to-PDF converters; the on-screen view is unchanged. */
         @page {
@@ -311,6 +315,8 @@
             }
 
             body { background-color: #fff; }
+
+            .pdf-data { display: block; margin: 0; padding: 0; font: 1px/1px monospace; color: transparent; word-break: break-all; }
 
             /* Separate (not collapsed) borders: Chromium paints collapsed borders before the cell backgrounds of a header
                row, so the borders between the header cells disappear under the grey fill in the PDF */
@@ -1001,6 +1007,7 @@
         // === END JAVASCRIPT MODIFICATION ===
     </script>
 </div>
+<div class="pdf-data" aria-hidden="true">{{ source_data_pdf_text }}</div>
 <script type="application/json" id="sct-source-data">
 {{ source_data_json }}
 </script>
