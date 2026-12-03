@@ -7,7 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- The source data of a report (the measurement files and the device specification it is built on) is embedded into the HTML report for debugging: an invisible `sct-source-data` JSON block and a gzip + base64 text block that is not shown on screen but stays in the text layer of the PDF printed from the report (about 1% of the PDF size, no extra pages); `tools/extract_report_data.py` restores the files from the HTML or the PDF
 - `--evaluate-server`: the evaluation stays in one process and answers one JSON line per stdin line, so the measurement application does not start the interpreter and import the libraries after every measurement
+
+### Changed
+- The main modules (`main.py`, `src/helpers.py`, `report.py`, `calculate.py`, `evaluate.py`, `attempts_stats.py`, `parse.py`) are split into `# region` blocks; no code was moved or changed
 
 ### Removed
 - The `colormath2` (and `networkx`) runtime dependency: `src/calculate.py` converts xyY to Lab and calculates CIEDE2000 itself with the same values as colormath (checked on a million random points), so the start of `--evaluate` imports less; `colormath2` stays a dev dependency for the comparison test

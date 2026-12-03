@@ -55,7 +55,7 @@ pytest -v src/tests/
 - `--version`: Display application version and exit
 
 ### Tools
-`tools/` holds development helpers, run as `uv run python tools/<script>.py` (not shipped with the module; descriptions in the README, section "Tools"): `excel_to_report.py` ("9 points" Excel sheet → `data/*.json`, the device YAML and the HTML report; skill `.claude/skills/excel-to-report`), `report_to_excel.py` (JSON reports → "9 points" template), `validate_device_configs.py` (checks `config/device_configs/*.yaml` against the reference schema).
+`tools/` holds development helpers, run as `uv run python tools/<script>.py` (not shipped with the module; descriptions in the README, section "Tools"): `excel_to_report.py` ("9 points" Excel sheet → `data/*.json`, the device YAML and the HTML report; skill `.claude/skills/excel-to-report`), `report_to_excel.py` (JSON reports → "9 points" template), `validate_device_configs.py` (checks `config/device_configs/*.yaml` against the reference schema), `extract_report_data.py` (restores `data/<SN>.json` and the device spec from the source data embedded into an HTML report or the PDF printed from it).
 
 ### Release
 See "Release (Screen Check Suite)" below: `app_release.py` in the SCT Updater repository builds the release (no PyInstaller).
@@ -130,6 +130,8 @@ report_archive/*.zip (Archive)
 - `UFN_MAPPING`: Maps technical metric names to user-friendly display names
 - `DYNAMIC_VISIBILITY_KEYS`: Metrics requiring expected values to be displayed (e.g., color gamut)
 - **Resolves the shared `config` folder through `src/paths.py` (`SCT_ROOT` set by the launcher)**
+- **Source data embedded into the report** (region "Source data"): `build_source_data()` (measurement files + device spec as parsed from the file), `encode_for_pdf()` / `decode_from_text()` (gzip + base64 between `SCTDATA1:` and `:SCTEND`). The template renders it twice: the JSON block `sct-source-data` and the invisible `.pdf-data` text (1px, transparent in print, stays in the text layer of the PDF)
+- **Code layout**: the main modules are split into `# region` / `# endregion` blocks; add new functions into the matching region
 
 **evaluate.py** - Per-device rules (single source for the report highlighting and the `--evaluate` mode)
 - `get_cell_status()`: fail (outside min/max) / warning (below typ) / None for one value, compared rounded to `REPORT_PRECISION`
