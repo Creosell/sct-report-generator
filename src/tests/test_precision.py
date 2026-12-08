@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_every_metric_of_the_example_specification_has_an_explicit_precision():
     spec = yaml.safe_load((ROOT / "config" / "configuration_example.yaml").read_text(encoding="utf-8"))
-    metrics = [key for key in spec if key != "Coordinates_tolerance"]
+    metrics = [key for key in spec if key not in (report.COORDINATES_TOLERANCE_KEY, report.IS_TV_KEY)]
 
     assert [key for key in metrics if key not in report.REPORT_PRECISION] == []  # a missing key would silently get the default of two decimals
 

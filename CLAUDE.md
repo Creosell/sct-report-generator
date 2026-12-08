@@ -50,7 +50,7 @@ pytest -v src/tests/
 - `--noclean, -nc`: Skip archiving and file cleanup steps
 - `--device NAME, -d NAME`: Process only the specified device configuration
 - `--no-timestamp`: Generate output files without timestamp for easier regeneration
-- `--evaluate PATH`: Evaluate one device JSON (`-` for stdin) against its spec and print the checks as JSON (no reports, no files written)
+- `--evaluate PATH`: Evaluate one device JSON (`-` for stdin) against its spec and print the checks as JSON, plus `spec_is_tv` (the `IsTV` flag of the spec, `null` when it does not state it; a stated flag decides TV or not, the `IsTV` of the device JSON is the fallback) (no reports, no files written)
 - `--evaluate-server`: Same evaluation as `--evaluate`, but the process stays alive: one compact device JSON per stdin line, one `{"code": ExitCode, "result": payload}` line per request on stdout, in the order of the requests; ends when stdin is closed (the caller pays the interpreter start and the imports once)
 - `--version`: Display application version and exit
 
@@ -226,7 +226,7 @@ else:
 ## Configuration Files
 
 - **`config/configuration_example.yaml`**: Default expected result template when device-specific config not found
-- **`config/device_configs/*.yaml`**: Per-device expected values (named by `DeviceConfiguration` field from JSON). Metrics are defined at the **root level** — no `main_tests:` wrapper. Supports `Coordinates_tolerance` key for automatic `min`/`max` expansion.
+- **`config/device_configs/*.yaml`**: Per-device expected values (named by `DeviceConfiguration` field from JSON). Metrics are defined at the **root level** — no `main_tests:` wrapper. Supports `Coordinates_tolerance` key for automatic `min`/`max` expansion and the optional boolean `IsTV` (TV or monitor; read by `report.spec_is_tv`, resolved against the device data by `report.effective_is_tv`: the config wins, the data is the fallback; dropped by `expand_coordinates_tolerance`, answered as `spec_is_tv` by the evaluate modes so the measurement application sets its TV check box).
 - **`config/color_space.yaml`**: Color space definitions (sRGB, NTSC, DCI-P3 primaries as CIE xy coordinates)
 - **`config/report_template.html`**: Jinja2 template for HTML report rendering. Includes CSS for color-coded cell highlighting and legends.
 - **`config/CIExy1931.svg`**: CIE 1931 chromaticity diagram SVG background for visualizations

@@ -255,6 +255,51 @@ def test_run_evaluate_prints_the_checks_and_writes_nothing(app_main, spec_dir, m
     assert sorted(p.name for p in spec_dir.iterdir()) == ["config"]  # no data/logs/results directories
 
 
+@pytest.mark.parametrize("line,expected", [("IsTV: true", True), ("IsTV: false", False), ("", None), ("IsTV: yes please", None)])
+def test_run_evaluate_reports_the_tv_flag_of_the_spec(app_main, spec_dir, mock_tv_data, monkeypatch, capsys, line, expected):
+    path = spec_dir / "config" / "device_configs" / "50UQ6031_REV1.yaml"
+    path.write_text(path.read_text(encoding="utf-8") + line + "\n", encoding="utf-8")
+
+    code, result = run_evaluate(app_main, monkeypatch, capsys, json.dumps(mock_tv_data))
+
+    assert code == app_main.ExitCode.SUCCESS
+    assert result["spec_is_tv"] is expected
+    assert "IsTV" not in checks_by_key(result)
+
+
+@pytest.mark.parametrize("spec_line,device_is_tv,counted_as_tv", [
+    ("IsTV: true", False, True),
+    ("IsTV: false", True, False),
+    ("IsTV: true", True, True),
+    ("", True, True),
+    ("", False, False),
+])
+def test_run_evaluate_takes_the_kind_of_the_device_from_the_spec_and_falls_back_to_the_data(
+        app_main, spec_dir, mock_tv_data, monkeypatch, capsys, spec_line, device_is_tv, counted_as_tv):
+    path = spec_dir / "config" / "device_configs" / "50UQ6031_REV1.yaml"
+    path.write_text(path.read_text(encoding="utf-8") + spec_line + "\n", encoding="utf-8")
+    device = {**mock_tv_data, "IsTV": device_is_tv}
+    reference = {**mock_tv_data, "IsTV": counted_as_tv}
+
+    _, result = run_evaluate(app_main, monkeypatch, capsys, json.dumps(device))
+    _, expected = run_evaluate(app_main, monkeypatch, capsys, json.dumps(reference))
+
+    assert result["checks"] == expected["checks"]
+    assert result["complete"] == expected["complete"]
+
+
+@pytest.mark.parametrize("config,device_is_tv,expected", [
+    ({"IsTV": True}, False, True),
+    ({"IsTV": False}, True, False),
+    ({}, True, True),
+    ({}, False, False),
+    (None, True, True),
+    ({"IsTV": "yes"}, False, False),
+])
+def test_effective_is_tv_prefers_the_config_and_falls_back_to_the_device_data(config, device_is_tv, expected):
+    assert report.effective_is_tv(config, device_is_tv) is expected
+
+
 def test_run_evaluate_accepts_utf8_with_bom_and_a_file_path(app_main, spec_dir, mock_tv_data, monkeypatch, capsys):
     path = spec_dir / "device.json"
     path.write_text(json.dumps(mock_tv_data), encoding="utf-8-sig")

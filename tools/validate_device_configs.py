@@ -13,6 +13,7 @@ Checks performed per file:
     - Coordinate entries (Red_x, Red_y, ...) require a numeric "typ" and
       allow optional numeric/"None" min/max.
     - Coordinates_tolerance is a plain number.
+    - IsTV is a boolean (optional).
 
 Run after dropping new/edited device config files into config/device_configs/:
     uv run python tools/validate_device_configs.py
@@ -35,13 +36,14 @@ COORDINATE_TEST_KEYS = {
     "Red_x", "Red_y", "Green_x", "Green_y", "Blue_x", "Blue_y", "White_x", "White_y",
 }
 COORDINATES_TOLERANCE_KEY = "Coordinates_tolerance"
+IS_TV_KEY = "IsTV"
 
 # Reference keys that a device config is allowed to omit without a "missing key" error.
 # A metric added here (or in the reference YAML) after devices are already in the field must be
 # listed here too, so existing device_configs/*.yaml files keep validating without edits.
 # When present, the key is still fully validated like any other (format/typo checks still apply).
 OPTIONAL_KEYS = {
-    "Cg_rec2020_area", "Cg_rec2020", "Cg_rec2020_uv_area", "Cg_rec2020_uv",
+    "Cg_rec2020_area", "Cg_rec2020", "Cg_rec2020_uv_area", "Cg_rec2020_uv", "IsTV",
 }
 
 
@@ -156,7 +158,10 @@ def validate_config(path: Path, reference_keys: set) -> tuple[list, list]:
 
     for key in actual_keys & reference_keys:
         value = data[key]
-        if key == COORDINATES_TOLERANCE_KEY:
+        if key == IS_TV_KEY:
+            if not isinstance(value, bool):
+                errors.append(f"'{key}': expected true or false, got {value!r}")
+        elif key == COORDINATES_TOLERANCE_KEY:
             if not is_number(value):
                 errors.append(f"'{key}': expected a number, got {value!r}")
         elif key in COORDINATE_TEST_KEYS:

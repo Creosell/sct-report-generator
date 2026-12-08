@@ -784,6 +784,17 @@ def test_expand_coordinates_tolerance_removes_key_from_result():
     assert "Coordinates_tolerance" not in result
 
 
+def test_expand_coordinates_tolerance_removes_the_tv_flag_from_the_result():
+    """The IsTV flag is a property of the device, never a test metric."""
+    result = report.expand_coordinates_tolerance({"IsTV": True, "Brightness": {"min": 100, "typ": 120, "max": None}})
+    assert "IsTV" not in result
+
+
+@pytest.mark.parametrize("config,expected", [({"IsTV": True}, True), ({"IsTV": False}, False), ({}, None), ({"IsTV": "true"}, None)])
+def test_spec_is_tv_reads_only_a_boolean(config, expected):
+    assert report.spec_is_tv(config) is expected
+
+
 # --------------------------------------------------------------------------------
 # adjusted_typ rounding tests
 # --------------------------------------------------------------------------------

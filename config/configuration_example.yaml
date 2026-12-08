@@ -10,6 +10,11 @@
 #   Each metric supports min, typ, max fields.
 #   Leave a field as None if there is no requirement for it.
 #
+# --- Device kind ---
+#   IsTV: true  - the device is a TV (the measurement application checks "TV" and locks it)
+#   IsTV: false - the device is a monitor (the application clears "TV" and locks it)
+#   Leave the key out when the kind is not stated: the application keeps the choice of the operator.
+#
 # --- Dynamic visibility ---
 #   Color Gamut metrics (Cg_*) and Delta_e are HIDDEN in the Main Test Results
 #   comparison table unless at least one of min/typ/max has a real value (not None).
@@ -26,6 +31,9 @@
 #   Keys listed in tools/validate_device_configs.py::OPTIONAL_KEYS (currently the Rec.2020
 #   Cg_rec2020_* block) may be omitted entirely from a device config without a validation
 #   error. This lets new metrics be introduced without touching every existing config.
+
+# --- Device kind ---
+IsTV: false
 
 Brightness: # Brightness range
   min: 260

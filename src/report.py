@@ -73,6 +73,9 @@ COORDINATE_TEST_KEYS = {
 # YAML key for coordinate tolerance
 COORDINATES_TOLERANCE_KEY = "Coordinates_tolerance"
 
+# YAML key that says whether the device of the config is a TV (true) or a monitor (false); absent when not stated
+IS_TV_KEY = "IsTV"
+
 # Metrics where lower values are better (inverted logic)
 LOWER_IS_BETTER_KEYS = {"Delta_e"}
 
@@ -418,13 +421,42 @@ def load_yaml_file(filepath):
         return None
 
 
+def spec_is_tv(config: dict) -> bool | None:
+    """
+    Reads the TV flag a device config states about its own device.
+
+    Args:
+        config: Raw dict loaded from a device YAML config.
+
+    Returns:
+        bool | None: The flag, or None when the config does not state it (or states something that is not a boolean).
+    """
+    value = config.get(IS_TV_KEY)
+    return value if isinstance(value, bool) else None
+
+
+def effective_is_tv(config: dict | None, device_is_tv: bool) -> bool:
+    """
+    Resolves whether a device is a TV: the config wins when it states ``IsTV``, otherwise the flag of the device data.
+
+    Args:
+        config: Raw dict loaded from a device YAML config (None when the config could not be loaded).
+        device_is_tv: ``IsTV`` of the measurement data of the device.
+
+    Returns:
+        bool: The flag every calculation, evaluation and report of the device uses.
+    """
+    flag = spec_is_tv(config or {})
+    return bool(device_is_tv) if flag is None else flag
+
+
 def expand_coordinates_tolerance(config: dict) -> dict:
     """
     Expands coordinate entries that only have a ``typ`` value into full
     ``{min, typ, max}`` dicts using ``coordinates_tolerance`` from the same dict.
 
-    The tolerance key itself is removed from the returned dict so downstream
-    code never sees it as a test metric.
+    The tolerance key and the TV flag are removed from the returned dict so downstream
+    code never sees them as test metrics.
 
     Args:
         config: Raw dict loaded from a device YAML config.
@@ -434,6 +466,7 @@ def expand_coordinates_tolerance(config: dict) -> dict:
               ``coordinates_tolerance`` sentinel key removed.
     """
     result = dict(config)
+    result.pop(IS_TV_KEY, None)
     tolerance = result.pop(COORDINATES_TOLERANCE_KEY, None)
 
     if tolerance is None:

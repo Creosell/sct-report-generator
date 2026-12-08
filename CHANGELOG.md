@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- The device config may state `IsTV: true|false`; when it does, it decides whether the device is a TV in `--evaluate`, `--evaluate-server` and the reports, whatever `IsTV` the measurement data says (a config without the key keeps using the flag of the data; a report logs a warning when the two differ). The evaluation answers the flag as `spec_is_tv` (`null` when the config does not state it), so the measurement application sets and locks its "TV" check box without asking again; `validate_device_configs.py` accepts the key (a boolean, optional), `expand_coordinates_tolerance` does not pass it on as a metric
 - The source data of a report (the measurement files and the device specification it is built on) is embedded into the HTML report for debugging: an invisible `sct-source-data` JSON block and a gzip + base64 text block that is not shown on screen but stays in the text layer of the PDF printed from the report (about 1% of the PDF size, no extra pages); `tools/extract_report_data.py` restores the files from the HTML or the PDF
 - `--evaluate-server`: the evaluation stays in one process and answers one JSON line per stdin line, so the measurement application does not start the interpreter and import the libraries after every measurement
 

@@ -193,6 +193,8 @@ def evaluate_device_json(raw: str) -> tuple[dict, ExitCode]:
     Evaluates the text of one device JSON against the spec of its DeviceConfiguration.
 
     Nothing is written to disk and no directories are created. Errors are returned as {"schema", "error"}.
+    A successful payload carries "spec_is_tv" too: the IsTV flag of the spec, null when the spec does not state it.
+    When the spec states IsTV it decides whether the device is a TV, whatever the device JSON says.
 
     Args:
         raw: Text of the device JSON.
@@ -213,8 +215,10 @@ def evaluate_device_json(raw: str) -> tuple[dict, ExitCode]:
     if not isinstance(spec, dict):
         return {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"spec not found: {data.get('DeviceConfiguration')}"}, ExitCode.CONFIG_ERROR
 
+    data["IsTV"] = r.effective_is_tv(spec, data.get("IsTV", False))
+
     try:
-        return ev.evaluate(data, r.expand_coordinates_tolerance(spec)), ExitCode.SUCCESS
+        return {**ev.evaluate(data, r.expand_coordinates_tolerance(spec)), "spec_is_tv": r.spec_is_tv(spec)}, ExitCode.SUCCESS
     except Exception as e:
         logger.exception(f"Evaluation failed: {e}")
         return {"schema": ev.EVALUATE_SCHEMA_VERSION, "error": f"evaluation failed: {e}"}, ExitCode.GENERAL_ERROR
@@ -370,13 +374,19 @@ def main() -> int:
             device_reports = []
             attempts_devices = []
             source_files_to_archive = []
-            group_is_tv = files[0][1] if files else False
+            spec = r.load_yaml_file(expected_yaml)
+            group_is_tv = r.effective_is_tv(spec, files[0][1]) if files else False
 
             # Process individual files
             for f_path, is_tv, sn in files:
                 try:
                     data = parse.parse_one_file(f_path)
                     if not data: continue
+
+                    if r.effective_is_tv(spec, is_tv) != bool(is_tv):
+                        logger.warning(f"{f_path.name}: IsTV={is_tv} in the data, but the config of {dev_name} states IsTV={r.spec_is_tv(spec)}; the config is used.")
+                    is_tv = r.effective_is_tv(spec, is_tv)
+                    data["IsTV"] = is_tv
 
                     calc_res = cal.run_calculations(data, is_tv)
                     report_entry = r.json_report(
