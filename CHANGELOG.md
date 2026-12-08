@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [1.5.4] - 2026-12-08
 
 ### Added
 - The device config may state `IsTV: true|false`; when it does, it decides whether the device is a TV in `--evaluate`, `--evaluate-server` and the reports, whatever `IsTV` the measurement data says (a config without the key keeps using the flag of the data; a report logs a warning when the two differ). The evaluation answers the flag as `spec_is_tv` (`null` when the config does not state it), so the measurement application sets and locks its "TV" check box without asking again; `validate_device_configs.py` accepts the key (a boolean, optional), `expand_coordinates_tolerance` does not pass it on as a metric
