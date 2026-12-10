@@ -4,9 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
-
-Version 1.5.5 (not released yet).
+## [1.5.5] - 2026-12-10
 
 ### Added
 - Every Device reports table has an "Average" row under the serial numbers: the mean of each metric over all devices, shown with the precision of the metric; it stays at the bottom when the table is sorted and is never colored
