@@ -330,7 +330,8 @@
             .table-with-legend .individual-reports-table { border-top: 0; border-left: 0; }
             .table-with-legend .individual-reports-table th:last-child,
             .table-with-legend .individual-reports-table td:last-child { border-right-width: 0; }
-            .table-with-legend .individual-reports-table tbody tr:last-child td { border-bottom-width: 0; }
+            .table-with-legend .individual-reports-table tbody tr:last-child td { border-bottom: 1px solid #ccc; }
+            .table-with-legend .individual-reports-table tfoot tr:last-child td { border-bottom-width: 0; }
 
             /* Let Device reports follow the plot on the same page; table headers repeat when a table continues */
             .page-break {
@@ -372,6 +373,7 @@
             /* Repeat table headers on every page */
             thead { display: table-header-group; }
             tfoot { display: table-footer-group; }
+            .individual-reports-table tfoot { display: table-row-group; }
 
             /* Compact summary tables so that results and coordinates share the first page */
             table:not(.individual-reports-table) { margin-bottom: 14px; font-size: 12px; }
@@ -605,6 +607,15 @@
             </tr>
             {% endfor %}
         </tbody>
+        <tfoot>
+            <tr class="average-row">
+                <td class="param-name">Average</td>
+                <td></td>
+                {% for key in master_keys_main %}
+                <td>{{ device_reports.averages.data.get(key, "N/A") }}</td>
+                {% endfor %}
+            </tr>
+        </tfoot>
     </table>
     <div class="cell-status-legend">
         <strong>Cell colors:</strong>
@@ -652,6 +663,15 @@
             </tr>
             {% endfor %}
         </tbody>
+        <tfoot>
+            <tr class="average-row">
+                <td class="param-name">Average</td>
+                <td></td>
+                {% for key in master_keys_gamut_xy %}
+                <td>{{ device_reports.averages.gamut_xy.get(key, "N/A") }}</td>
+                {% endfor %}
+            </tr>
+        </tfoot>
     </table>
     <div class="cell-status-legend">
         <strong>Cell colors:</strong>
@@ -699,6 +719,15 @@
             </tr>
             {% endfor %}
         </tbody>
+        <tfoot>
+            <tr class="average-row">
+                <td class="param-name">Average</td>
+                <td></td>
+                {% for key in master_keys_gamut_uv %}
+                <td>{{ device_reports.averages.gamut_uv.get(key, "N/A") }}</td>
+                {% endfor %}
+            </tr>
+        </tfoot>
     </table>
     <div class="cell-status-legend">
         <strong>Cell colors:</strong>
@@ -746,6 +775,15 @@
             </tr>
             {% endfor %}
         </tbody>
+        <tfoot>
+            <tr class="average-row">
+                <td class="param-name">Average</td>
+                <td></td>
+                {% for key in master_keys_coords %}
+                <td>{{ device_reports.averages.coordinates.get(key, "N/A") }}</td>
+                {% endfor %}
+            </tr>
+        </tfoot>
     </table>
     <div class="cell-status-legend">
         <strong>Cell colors:</strong>

@@ -900,3 +900,14 @@ def test_colorimeter_summary_is_empty_for_legacy_reports():
 
     assert helpers.get_colorimeter_summary(main_data) == ""
     assert helpers.get_colorimeter_summary({}) == ""
+
+
+def test_build_average_rows():
+    """Average row: mean of raw values per table, formatted with the metric precision; missing values give the placeholder."""
+    devices = [
+        {"SerialNumber": "A", "Results": {"Brightness": 300.0, "Coordinates": {"Red_x": 0.6}}},
+        {"SerialNumber": "B", "Results": {"Brightness": 301.0, "Coordinates": {"Red_x": 0.7}}},
+    ]
+    averages = helpers.build_average_rows(devices, helpers.UFN_MAPPING)
+    assert averages["data"][helpers.UFN_MAPPING.get("Brightness", "Brightness")] == "300"
+    assert averages["coordinates"][helpers.UFN_MAPPING.get("Red_x", "Red_x")] == "0.650"

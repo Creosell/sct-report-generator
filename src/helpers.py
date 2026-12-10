@@ -384,7 +384,8 @@ def create_html_report(
         "data": device_reports_data_filtered,
         "gamut_xy": device_reports_gamut_xy_filtered,
         "gamut_uv": device_reports_gamut_uv_filtered,
-        "coordinates": device_reports_coordinates_filtered
+        "coordinates": device_reports_coordinates_filtered,
+        "averages": build_average_rows(device_reports, UFN_MAPPING)
     }
 
     # 2. Calculate inspection date
@@ -531,6 +532,76 @@ def process_main_report(main_report_data: dict, ufn_mapping: dict, expected_valu
     return main_rows, coord_rows
 
 
+def _format_result(key: str, value, default_prec: int, ufn_mapping: dict) -> tuple[str, str]:
+    """
+    Formats one result value for a Device reports table.
+
+    Args:
+        key: Internal metric key.
+        value: Raw metric value.
+        default_prec: Decimals used when the key has no entry in `REPORT_PRECISION`.
+        ufn_mapping: Mapping from internal keys to user-friendly names.
+
+    Returns:
+        tuple: (display name, formatted value).
+    """
+    ufn_key = ufn_mapping.get(key, key)
+    prec = r.REPORT_PRECISION.get(key, default_prec)
+    if value is None and key in OPTIONAL_DISPLAY_KEYS:
+        return ufn_key, MISSING_VALUE_PLACEHOLDER
+    try:
+        return ufn_key, f"{value:.{prec}f}"
+    except (TypeError, ValueError):
+        return ufn_key, str(value)
+
+
+def build_average_rows(device_reports: list, ufn_mapping: dict) -> dict:
+    """
+    Calculates the "Average" row of every Device reports table: the mean of each numeric metric over all
+    devices, formatted with the precision of the metric.
+
+    Args:
+        device_reports: List of device report dictionaries.
+        ufn_mapping: Mapping from internal keys to user-friendly names.
+
+    Returns:
+        dict: {"data", "gamut_xy", "gamut_uv", "coordinates"} -> {display name: formatted mean}.
+        A metric without a single numeric value is shown as `MISSING_VALUE_PLACEHOLDER`.
+    """
+    samples = {"data": {}, "gamut_xy": {}, "gamut_uv": {}, "coordinates": {}}
+    default_precision = {"data": 0, "gamut_xy": 0, "gamut_uv": 0, "coordinates": 3}
+
+    def table_of(key: str, parent: str) -> str:
+        if parent == "Coordinates":
+            return "coordinates"
+        if key in GAMUT_KEYS_XY:
+            return "gamut_xy"
+        if key in GAMUT_KEYS_UV:
+            return "gamut_uv"
+        return "data"
+
+    for data in device_reports:
+        if not (data and "SerialNumber" in data and "Results" in data):
+            continue
+        for key, value in data["Results"].items():
+            if key == "Measurements":
+                continue
+            items = value.items() if key == "Coordinates" else [(key, value)]
+            for item_key, item_value in items:
+                bucket = samples[table_of(item_key, key)].setdefault(item_key, [])
+                if isinstance(item_value, (int, float)) and not isinstance(item_value, bool):
+                    bucket.append(item_value)
+
+    averages = {}
+    for table, metrics in samples.items():
+        averages[table] = {}
+        for key, values in metrics.items():
+            mean = sum(values) / len(values) if values else None
+            name, text = _format_result(key, mean, default_precision[table], ufn_mapping)
+            averages[table][name] = text if values else MISSING_VALUE_PLACEHOLDER
+    return averages
+
+
 def process_device_reports(device_reports: list, ufn_mapping: dict, expected_values: dict):
     """
     Loads raw device reports, flattens coordinates, applies UFN mapping,
@@ -578,14 +649,7 @@ def process_device_reports(device_reports: list, ufn_mapping: dict, expected_val
 
             # Helper logic for formatting
             def format_val(k, v, default_prec):
-                ufn_key = ufn_mapping.get(k, k)
-                prec = r.REPORT_PRECISION.get(k, default_prec)
-                if v is None and k in OPTIONAL_DISPLAY_KEYS:
-                    return ufn_key, MISSING_VALUE_PLACEHOLDER
-                try:
-                    return ufn_key, f"{v:.{prec}f}"
-                except (TypeError, ValueError):
-                    return ufn_key, str(v)
+                return _format_result(k, v, default_prec, ufn_mapping)
 
             if key == "Coordinates":
                 for c_key, c_val in value.items():

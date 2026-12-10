@@ -18,7 +18,7 @@ import src.report as r
 
 # region Constants and configuration
 # --- Constants & Configuration ---
-APP_VERSION = "1.5.4"
+APP_VERSION = "1.5.5"
 
 
 class ExitCode(IntEnum):
